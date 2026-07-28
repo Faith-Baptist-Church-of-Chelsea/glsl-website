@@ -1,0 +1,28 @@
+{
+  "name": "Great Lakes Seedline",
+  "tagline": "Local church Bible publishing",
+  "address": {
+    "street": "4030 Kalmbach Rd",
+    "city": "Chelsea",
+    "state": "MI",
+    "zip": "48118",
+    "mapsUrl": "https://maps.google.com/?q=4030+Kalmbach+Rd,+Chelsea,+MI+48118"
+  },
+  "phone": "(517) 936-8133",
+  "emails": {
+    "director": "luke.leonard@glseedline.com",
+    "questions": "dan.gill@glseedline.com"
+  },
+  "hours": [
+    { "days": "Monday–Saturday", "hours": "9:00 AM – 5:00 PM" },
+    { "days": "Sunday", "hours": "Closed" }
+  ],
+  "church": {
+    "name": "Faith Baptist Church",
+    "fullName": "Faith Baptist Church of Chelsea",
+    "url": "https://fbcchelsea.org"
+  },
+  "partners": {
+    "bearingPreciousSeed": "https://www.bpsmilford.org/"
+  }
+}
