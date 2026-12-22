@@ -10,6 +10,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SCOPE="faith-baptist-church"
+PROJECT="prj_kiSEt5l5mR22JPZs1fuMlaFIJIFi"   # glsl-website
+TEAM="team_KVk7H2XI68L4AYwRboquicit"         # faith-baptist-church
 PREVIEW="https://glsl-website-git-assembly-tracker-faith-baptist-church.vercel.app"
 LIVE="https://glseedline.com"
 
@@ -23,11 +25,29 @@ fi
 if ! command -v vercel >/dev/null 2>&1; then
   echo "Can't find the 'vercel' command. Install it with: npm i -g vercel"; exit 1
 fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "Can't find the 'node' command, which this script needs."; exit 1
+fi
+
+# Reads back when each of the three Vercel settings last changed (never the
+# password itself), so the script can prove a change really landed.
+stamps() {
+  vercel api "/v9/projects/$PROJECT/env?teamId=$TEAM" --raw 2>/dev/null | node -e '
+    let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+      const out = {};
+      for (const e of JSON.parse(s).envs || [])
+        if (e.key === "TRACKER_PASSWORD") for (const t of e.target || []) out[t] = e.id + ":" + e.updatedAt;
+      console.log(["production", "preview", "development"].map((t) => out[t] || "none").join(" "));
+    });' 2>/dev/null || echo "? ? ?"
+}
 
 # Make sure we can reach the project before asking for anything.
 if ! CHECK="$(vercel env ls --scope "$SCOPE" 2>&1)"; then
   echo "Couldn't reach the Vercel project. Vercel said:"; echo "$CHECK" | tail -5
   echo "If it mentions logging in, run 'vercel login' and try again."; exit 1
+fi
+if [ "$(stamps)" = "? ? ?" ]; then
+  echo "Reached Vercel, but couldn't read the project's settings. Nothing was changed."; exit 1
 fi
 if [ "${1:-}" = "--check" ]; then
   echo "All good: found vercel and reached the project. Nothing was changed."; exit 0
@@ -43,13 +63,31 @@ case "$PW" in
   *'"'*|*'\'*|*'$'*|*'`'*|*"'"*) echo "Please leave out quotes, backslashes, \$ and \`. Nothing was changed."; exit 1 ;;
 esac
 
+# Save it in Vercel, once for each place the site runs. This talks to
+# Vercel's API directly: "vercel env add" stops to ask a question for the
+# preview setting and, when it can't, quits quietly without saving anything.
+read -r B_PROD B_PREV B_DEV <<< "$(stamps)"
 for target in production preview development; do
-  if ! OUT="$(printf '%s' "$PW" | vercel env add TRACKER_PASSWORD "$target" --force --yes --scope "$SCOPE" 2>&1)"; then
+  kind="sensitive"; [ "$target" = "development" ] && kind="encrypted"
+  if ! OUT="$(printf '{"key":"TRACKER_PASSWORD","value":"%s","type":"%s","target":["%s"]}' "$PW" "$kind" "$target" \
+      | vercel api "/v10/projects/$PROJECT/env?upsert=true&teamId=$TEAM" -X POST --input - --silent 2>&1)"; then
     echo "Couldn't update Vercel ($target). Vercel said:"; echo "$OUT" | tail -5
     echo "If an earlier line above says 'updated', run this again to finish the job."; exit 1
   fi
-  echo "  Vercel ($target): updated"
 done
+# Don't take Vercel's word for it: read the settings back and make sure
+# each one really changed.
+read -r A_PROD A_PREV A_DEV <<< "$(stamps)"
+FAILED=""
+[ "$A_PROD" != "none" ] && [ "$A_PROD" != "?" ] && [ "$A_PROD" != "$B_PROD" ] && echo "  Vercel (production): updated" || FAILED="$FAILED production"
+[ "$A_PREV" != "none" ] && [ "$A_PREV" != "?" ] && [ "$A_PREV" != "$B_PREV" ] && echo "  Vercel (preview): updated" || FAILED="$FAILED preview"
+[ "$A_DEV" != "none" ] && [ "$A_DEV" != "?" ] && [ "$A_DEV" != "$B_DEV" ] && echo "  Vercel (development): updated" || FAILED="$FAILED development"
+if [ -n "$FAILED" ]; then
+  echo "These did NOT change in Vercel:$FAILED"
+  echo "The password is only partly changed. Run this again; if it repeats, set"
+  echo "TRACKER_PASSWORD by hand in the Vercel dashboard (Settings > Environment Variables)."
+  exit 1
+fi
 
 # Keep the local copy in step (used by 'npm run dev').
 touch .env.local
