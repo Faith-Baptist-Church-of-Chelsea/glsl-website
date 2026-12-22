@@ -1,5 +1,8 @@
 import Link from "next/link";
 import site from "@/content/site.json";
+import { GoalBar } from "@/components/TrackerCharts";
+import { fmt } from "@/lib/tracker";
+import { loadPublicSummary } from "@/lib/tracker-db";
 
 // The homepage has one job: help a visiting pastor or church member
 // understand what Seedline is in one scroll, and move them toward
@@ -21,7 +24,14 @@ const steps = [
   { title: "Box", desc: "Pack the Scriptures for shipment around the world." },
 ];
 
-export default function Home() {
+// The progress strip reads live numbers from the assembly tracker. Refresh
+// them at least hourly; logging an event on /log refreshes them at once.
+export const revalidate = 3600;
+
+export default async function Home() {
+  // null if the tracker's database can't be reached — the strip just hides.
+  const progress = await loadPublicSummary();
+
   return (
     <main className="flex-1">
       {/* Hero: what Seedline is, and the one thing we want you to do. */}
@@ -62,6 +72,42 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* This year's goal, live from the assembly tracker. */}
+      {progress && (
+        <section className="border-y border-slate-800 bg-navy px-4 py-8 text-white">
+          <div className="mx-auto flex max-w-5xl flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
+            <div className="flex-1">
+              <p className="text-sm font-semibold uppercase tracking-wider text-brand-400">
+                {progress.year} goal
+              </p>
+              <p className="mt-1 text-lg text-slate-200">
+                {progress.total > 0 ? (
+                  <>
+                    <span className="font-display text-3xl text-white">{fmt(progress.total)}</span>{" "}
+                    of {fmt(progress.goal)}{" "}
+                    John &amp; Romans assembled so far
+                  </>
+                ) : (
+                  <>
+                    <span className="font-display text-3xl text-white">{fmt(progress.goal)}</span>{" "}
+                    John &amp; Romans, assembled by local churches
+                  </>
+                )}
+              </p>
+              <div className="mt-3">
+                <GoalBar summary={progress} size="sm" />
+              </div>
+            </div>
+            <Link
+              href="/progress"
+              className="hover-lift shrink-0 rounded-lg border border-slate-600 px-6 py-3 text-center font-semibold text-slate-100 transition-colors hover:bg-slate-800"
+            >
+              Follow the progress →
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* What is Seedline all about? */}
       <section className="px-4 py-14">
