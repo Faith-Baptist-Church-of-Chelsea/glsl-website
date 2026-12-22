@@ -1,5 +1,6 @@
+import TrackerMapPanel from "@/components/TrackerMapPanel";
+import { MAP_HEIGHT, MAP_STATES, MAP_WIDTH } from "@/lib/tracker-map";
 import {
-  HOME_TILES,
   MONTHS,
   STATE_NAMES,
   fmt,
@@ -41,58 +42,110 @@ export function GoalBar({ summary, size = "lg" }: { summary: TrackerSummary; siz
   );
 }
 
-// Map tiles run light -> dark in one blue as the count rises.
-const LIGHT = [191, 233, 248]; // #bfe9f8
-const DARK = [0, 79, 122]; // #004f7a
-function tileColors(value: number, max: number) {
-  if (value <= 0) return null;
+// Map colors, on the navy panel. States with booklets run from a deep blue
+// up to the site's bright brand blue as the count rises.
+const RAMP_LOW = [14, 86, 128]; // #0e5680
+const RAMP_HIGH = [22, 190, 235]; // #16beeb (brand-400)
+const HOME_EMPTY = "#24335c"; // a home-region state with nothing logged yet
+const CONTEXT = "#0b173b"; // neighbouring states, barely there
+const hex = (rgb: number[]) => `rgb(${rgb.join(" ")})`;
+
+function shade(value: number, max: number) {
   const t = Math.sqrt(value / max); // square root keeps small states visible next to a big one
-  const rgb = LIGHT.map((c, i) => Math.round(c + (DARK[i] - c) * t));
-  return { background: `rgb(${rgb.join(" ")})`, color: t >= 0.7 ? "#ffffff" : "#061031" };
+  return { fill: hex(RAMP_LOW.map((c, i) => Math.round(c + (RAMP_HIGH[i] - c) * t))), bright: t >= 0.6 };
 }
 
-/** Tile map of the Great Lakes region; each tile darkens as its state's count rises. */
+/**
+ * Map of the Great Lakes region. Each state brightens as its count rises;
+ * the legend under the map explains the shading.
+ */
 export function StateMap({ summary }: { summary: TrackerSummary }) {
-  const max = Math.max(1, ...HOME_TILES.map(([code]) => summary.byState[code] ?? 0));
+  const max = Math.max(1, ...Object.values(summary.byState));
+  const any = summary.total > 0;
+
+  const legend = (
+    <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <span className="flex items-center gap-2">
+        Fewer
+        <span
+          className="h-2.5 w-20 rounded-full sm:w-28"
+          style={{ background: `linear-gradient(to right, ${hex(RAMP_LOW)}, ${hex(RAMP_HIGH)})` }}
+        />
+        More{any ? ` (${short(max)})` : ""}
+      </span>
+      <span className="flex items-center gap-2">
+        <span className="size-2.5 rounded-sm ring-1 ring-white/30" style={{ background: HOME_EMPTY }} />
+        None yet
+      </span>
+    </span>
+  );
+
   return (
     <div>
-      <div className="grid max-w-xl grid-cols-5 gap-1.5" role="list" aria-label="Booklets assembled by state">
-        {HOME_TILES.map(([code, row, col]) => {
-          const value = summary.byState[code] ?? 0;
-          const colors = tileColors(value, max);
-          return (
-            <div
-              key={code}
-              role="listitem"
-              title={`${STATE_NAMES[code]}: ${fmt(value)} booklets`}
-              className={`flex aspect-[1.15] flex-col items-center justify-center rounded-lg p-1 text-center text-xs font-bold leading-tight sm:text-[13px] ${
-                colors ? "" : "bg-slate-100 text-slate-500"
-              }`}
-              style={{ gridRow: row + 1, gridColumn: col + 1, ...(colors ?? {}) }}
-            >
-              <span>
-                <span className="sm:hidden">{code}</span>
-                <span className="hidden sm:inline">{STATE_NAMES[code]}</span>
+      <TrackerMapPanel legend={legend}>
+        <svg
+          viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+          className="block h-auto w-full"
+          aria-hidden="true"
+          focusable="false"
+        >
+          {MAP_STATES.map((st) => {
+            const value = summary.byState[st.code] ?? 0;
+            const fill = value > 0 ? shade(value, max).fill : st.home ? HOME_EMPTY : CONTEXT;
+            const quiet = !st.home && value === 0;
+            return (
+              <path
+                key={st.code}
+                d={st.d}
+                fill={fill}
+                stroke={quiet ? "#16244f" : "#061031"}
+                strokeWidth={quiet ? 1 : 2}
+                strokeLinejoin="round"
+                data-state={STATE_NAMES[st.code]}
+                data-value={value > 0 ? `${fmt(value)} booklets` : "none yet"}
+                className="cursor-pointer transition-[filter] duration-150 hover:brightness-125"
+              />
+            );
+          })}
+        </svg>
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          {MAP_STATES.filter((st) => st.label).map((st) => {
+            const value = summary.byState[st.code] ?? 0;
+            if (!st.home && value === 0) return null;
+            const bright = value > 0 && shade(value, max).bright;
+            return (
+              <span
+                key={st.code}
+                className={`absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center leading-none ${
+                  value > 0 ? (bright ? "text-navy" : "text-white") : "text-slate-300"
+                }`}
+                style={{ left: `${st.x}%`, top: `${st.y}%` }}
+              >
+                <span className="text-[10px] font-bold tracking-wide sm:text-xs">{st.code}</span>
+                {st.home && value > 0 && (
+                  <span className="mt-0.5 text-[9px] font-semibold tabular-nums sm:text-[11px]">{short(value)}</span>
+                )}
               </span>
-              <span className="text-[0.8em] font-semibold tabular-nums">
-                {value ? short(value) : "—"}
-                <span className="sr-only"> booklets</span>
-              </span>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </TrackerMapPanel>
+
       {summary.otherStates.length > 0 && (
         <p className="mt-3 text-sm text-slate-600">
           Also served:{" "}
           {summary.otherStates.map(([code, v]) => `${STATE_NAMES[code] ?? code} (${fmt(v)})`).join(", ")}
         </p>
       )}
-      <div className="mt-3 flex items-center gap-2 text-sm text-slate-600" aria-hidden="true">
-        Fewer
-        <span className="h-2.5 w-28 rounded-full bg-gradient-to-r from-[#bfe9f8] to-[#004f7a]" />
-        More
-      </div>
+
+      {/* The same numbers as a list, for screen readers. */}
+      <ul className="sr-only">
+        {MAP_STATES.filter((st) => st.home || (summary.byState[st.code] ?? 0) > 0).map((st) => (
+          <li key={st.code}>
+            {STATE_NAMES[st.code]}: {fmt(summary.byState[st.code] ?? 0)} booklets
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

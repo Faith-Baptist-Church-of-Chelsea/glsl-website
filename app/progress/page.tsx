@@ -103,12 +103,12 @@ export default async function ProgressPage() {
 
       {/* Where, and in which languages. */}
       <section className="px-4 py-14">
-        <div className="mx-auto grid max-w-5xl gap-12 lg:grid-cols-2">
+        <div className="mx-auto grid max-w-5xl gap-12 lg:grid-cols-[1.2fr_1fr]">
           <div>
             <h2 className="text-3xl text-slate-900 sm:text-4xl">Where we&rsquo;ve been</h2>
             <p className="mb-5 mt-2 text-slate-600">
-              Every church that hosts a project adds to its state. Darker
-              states have more booklets assembled.
+              Every church that hosts a project adds to its state. The
+              brighter the state, the more booklets assembled there.
             </p>
             <StateMap summary={s} />
           </div>

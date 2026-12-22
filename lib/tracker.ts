@@ -19,15 +19,10 @@ export type TrackerConfig = { year: number; goal: number };
 
 export const DEFAULT_CONFIG: TrackerConfig = { year: 2027, goal: 1_500_000 };
 
-// The states Seedline normally works in, laid out as a tile map:
-// [code, row, column]. Anything logged outside these shows up in an
-// "also served" line under the map.
-export const HOME_TILES: [string, number, number][] = [
-  ["MN", 0, 0], ["WI", 0, 1], ["MI", 0, 2], ["NY", 0, 4],
-  ["IL", 1, 1], ["IN", 1, 2], ["OH", 1, 3], ["PA", 1, 4],
-  ["WV", 2, 3], ["VA", 2, 4],
-];
-export const HOME_STATES = HOME_TILES.map((t) => t[0]);
+// The states Seedline normally works in. The map on /progress is framed
+// around these (see scripts/build-map.mjs); anything logged elsewhere also
+// shows in an "also served" line under the map.
+export const HOME_STATES = ["MN", "WI", "MI", "NY", "IL", "IN", "OH", "PA", "WV", "VA"];
 
 export const STATE_NAMES: Record<string, string> = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California",
