@@ -13,6 +13,26 @@ SCOPE="faith-baptist-church"
 PREVIEW="https://glsl-website-git-assembly-tracker-faith-baptist-church.vercel.app"
 LIVE="https://glseedline.com"
 
+# Find the vercel command. It is often installed under nvm, which only an
+# interactive shell loads, so look there too.
+if ! command -v vercel >/dev/null 2>&1; then
+  for dir in "$HOME"/.nvm/versions/node/*/bin /opt/homebrew/bin /usr/local/bin; do
+    if [ -x "$dir/vercel" ]; then PATH="$dir:$PATH"; break; fi
+  done
+fi
+if ! command -v vercel >/dev/null 2>&1; then
+  echo "Can't find the 'vercel' command. Install it with: npm i -g vercel"; exit 1
+fi
+
+# Make sure we can reach the project before asking for anything.
+if ! CHECK="$(vercel env ls --scope "$SCOPE" 2>&1)"; then
+  echo "Couldn't reach the Vercel project. Vercel said:"; echo "$CHECK" | tail -5
+  echo "If it mentions logging in, run 'vercel login' and try again."; exit 1
+fi
+if [ "${1:-}" = "--check" ]; then
+  echo "All good: found vercel and reached the project. Nothing was changed."; exit 0
+fi
+
 printf "New team password (8 or more characters; typing is hidden): "
 read -rs PW; echo
 printf "Type it once more: "
@@ -24,8 +44,10 @@ case "$PW" in
 esac
 
 for target in production preview development; do
-  printf '%s' "$PW" | vercel env add TRACKER_PASSWORD "$target" --force --yes --scope "$SCOPE" >/dev/null 2>&1 \
-    || { echo "Couldn't update Vercel ($target). Run 'vercel login' and try again."; exit 1; }
+  if ! OUT="$(printf '%s' "$PW" | vercel env add TRACKER_PASSWORD "$target" --force --yes --scope "$SCOPE" 2>&1)"; then
+    echo "Couldn't update Vercel ($target). Vercel said:"; echo "$OUT" | tail -5
+    echo "If an earlier line above says 'updated', run this again to finish the job."; exit 1
+  fi
   echo "  Vercel ($target): updated"
 done
 
